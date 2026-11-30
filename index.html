@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hose Tagging & Safety Inspection System</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --ok-border: #86efac;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --warn-border: #fcd34d;
+      --due-bg: #fee2e2;
+      --due-text: #991b1b;
+      --due-border: #fca5a5;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 48px;
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+    .badge-mode {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #93c5fd;
+    }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    button:hover { filter: brightness(0.95); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-dark { background: #1e293b; color: #fff; border-color: #334155; }
+    .btn-outline { background: #fff; border-color: var(--border); color: var(--text); }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-success { background: #15803d; color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    .container { max-width: 1100px; margin: 22px auto; padding: 0 16px; }
+    .container-narrow { max-width: 680px; margin: 22px auto; padding: 0 16px; }
+
+    .url-warning {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.86rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      background: #fff;
+    }
+    .sync-pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .sync-pill.cloud { background: #dcfce7; color: #166534; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+    .tag-title { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em; }
+    .status-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .st-ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .st-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .st-due { background: var(--due-bg); color: var(--due-text); border-color: var(--due-border); }
+
+    .specs-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem; }
+    .spec-item {
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+    .spec-label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .spec-val { font-weight: 700; color: var(--text); margin-top: 2px; display: block; }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    /* Physical Hose Tag Sticker */
+    .hose-tag-sticker {
+      background: #ffffff;
+      border: 3.5px solid #000000;
+      border-radius: 22px;
+      padding: 18px;
+      max-width: 470px;
+      margin: 0 auto;
+      color: #000000;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .sticker-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 14px;
+      align-items: center;
+    }
+    .sticker-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+    }
+    .sticker-heading {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+      width: 100%;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #000000;
+      margin-bottom: 12px;
+    }
+    .sticker-qr-frame {
+      border: 3px solid #000000;
+      border-radius: 18px;
+      padding: 10px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 184px;
+      height: 184px;
+    }
+    .sticker-qr-frame img {
+      width: 160px;
+      height: 160px;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .sticker-right { display: flex; flex-direction: column; gap: 8px; }
+    .sticker-field {
+      border: 2.5px solid #000000;
+      border-radius: 12px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .sticker-field span:first-child { color: #111; white-space: nowrap; }
+    .sticker-field span:last-child { font-weight: 800; text-align: right; word-break: break-word; }
+
+    /* Single Tag Scan View */
+    .scan-banner {
+      padding: 14px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      border: 1px solid;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .section-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #334155;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .log-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 8px;
+      font-size: 0.86rem;
+    }
+    .log-meta { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 540px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 0.78rem; font-weight: 700; color: #334155; text-transform: uppercase; }
+    input, select, textarea {
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .bulk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      z-index: 100;
+      display: none;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 600px) {
+      .form-grid, .bulk-grid, .sticker-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, .no-print, .toolbar, .card-actions, .toast, .url-warning { display: none !important; }
+      .modal-backdrop { position: static; background: none; padding: 0; display: block !important; }
+      .modal { box-shadow: none; max-width: 100%; padding: 0; }
+      .hose-tag-sticker { break-inside: avoid; page-break-inside: avoid; margin-bottom: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="no-print">
+  <div class="header-inner">
+    <div class="brand">
+      <span>HOSE TAGGING & INSPECTION SYSTEM</span>
+      <span id="modeBadge" class="badge-mode">ADMIN PORTAL</span>
+    </div>
+    <div id="adminHeaderBtns" class="header-actions">
+      <button type="button" class="btn-primary" onclick="requirePinThen(() => openTagModal())">+ Add New Hose</button>
+      <button type="button" class="btn-dark" onclick="openBulkPrint()">Print All Tags (A4)</button>
+      <button type="button" class="btn-dark" onclick="openSettings()">Cloud Sync & Settings</button>
+    </div>
+  </div>
+</header>
+
+<main id="adminView" class="container" style="display:none;">
+  <div id="localHostNotice" class="url-warning" style="display:none;">
+    <strong>Note:</strong> You are viewing a local/preview file. Open your live GitHub Pages link (via the <strong>Visit site</strong> button in GitHub Settings → Pages) before printing QR codes so phone scans load your live page instead of a 404.
+  </div>
+  <div class="toolbar">
+    <input id="searchInput" class="search-box" type="text" placeholder="Search by Tag ID, diameter, pressure, or status..." oninput="renderAdminList()" />
+    <span id="syncIndicator" class="sync-pill">Local Storage Mode</span>
+  </div>
+  <div id="hoseGrid" class="grid"></div>
+</main>
+
+<main id="scanView" class="container-narrow" style="display:none;"></main>
+
+<!-- PIN MODAL -->
+<div id="pinModalBackdrop" class="modal-backdrop">
+  <div class="modal" style="max-width:360px;">
+    <div class="modal-header">
+      <h3>Technician Verification</h3>
+      <button type="button" class="btn-sm" onclick="closeModal('pinModalBackdrop')">✕</button>
+    </div>
+    <form onsubmit="submitPinModal(event)">
+      <div class="form-group">
+        <label>Enter Technician PIN (Default: 1234)</label>
+        <input id="pinInputField" type="password" inputmode="numeric" placeholder="1234" required autocomplete="off" />
+        <small id="pinErrorMsg" style="color:#dc2626; font-weight:600; display:none;">Incorrect PIN. Try again.</small>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" onclick="closeModal('pinModalBackdrop')">Cancel</button>
+        <button type="submit" class="btn-primary">Unlock</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ADD / EDIT HOSE MODAL -->
+<div id="tagModalBackdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="tagModalTitle">Register New Hose Tag</h3>
+      <button type="button" class="btn-sm" onclick="closeModal('tagModalBackdrop')">✕</button>
+    </div>
+    <form id="tagForm" onsubmit="saveHoseForm(event)">
+      <input type="hidden" id="editOriginalId" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Tag ID *</label>
+          <input id="fTagId" required placeholder="e.g. HT-104" />
+        </div>
+        <div class="form-group">
+          <label>Length *</label>
+          <input id="fLength" required placeholder="e.g. 15 m" />
+        </div>
+        <div class="form-group">
+          <label>Diameter Size *</label>
+          <input id="fDiameter" required placeholder="e.g. 25 mm (1 in)" />
+        </div>
+        <div class="form-group">
+          <label>Max Pressure *</label>
+          <input id="fPressure" required placeholder="e.g. 350 Bar" />
+        </div>
+        <div class="form-group">
+          <label>Purchase Date *</label>
+          <input id="fPurchaseDate" type="date" required />
+        </div>
+        <div class="form-group">
+          <label>Equipment / Location</label>
+          <input id="fLocation" placeholder="e.g. Vibrator Unit V2" />
+        </div>
+        <div class="form-group">
+          <label>Last Safety Check Date *</label>
+          <input id="fLastSafety" type="date" required />
+        </div>
+        <div class="form-group">
+          <label>Next Safety Check Due *</label>
+          <input id="fNextSafety" type="date" required />
+        </div>
+        <div class="form-group">
+          <label>Last Service Date *</label>
+          <input id="fLastService" type="date" required />
+        </div>
+        <div class="form-group">
+          <label>Next Service Due *</label>
+          <input id="fNextService" type="date" required />
+        </div>
+        <div class="form-group full">
+          <label>Notes / Remarks</label>
+          <textarea id="fNotes" rows="2" placeholder="Optional inspection remarks or hose fitting details"></textarea>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" onclick="closeModal('tagModalBackdrop')">Cancel</button>
+        <button type="submit" class="btn-primary">Save Hose Tag</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- LOG SERVICE / SAFETY CHECK MODAL -->
+<div id="logModalBackdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="logModalTitle">Log Safety / Service Check</h3>
+      <button type="button" class="btn-sm" onclick="closeModal('logModalBackdrop')">✕</button>
+    </div>
+    <form onsubmit="saveLogEntry(event)">
+      <input type="hidden" id="logTagId" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Check Type *</label>
+          <select id="logType" required>
+            <option value="Safety Check">Safety Check</option>
+            <option value="Service / Maintenance">Service / Maintenance</option>
+            <option value="Safety & Service">Both Safety & Service</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Result *</label>
+          <select id="logResult" required>
+            <option value="PASS - Safe for Use">PASS - Safe for Use</option>
+            <option value="REPAIRED - Passed">REPAIRED - Passed</option>
+            <option value="FAIL - Tag Out / Replace">FAIL - Tag Out / Replace</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Inspection Date *</label>
+          <input id="logDate" type="date" required />
+        </div>
+        <div class="form-group">
+          <label>Next Due Date *</label>
+          <input id="logNextDue" type="date" required />
+        </div>
+        <div class="form-group full">
+          <label>Technician Name *</label>
+          <input id="logTech" required placeholder="e.g. Jaevan / Mr Prasad" />
+        </div>
+        <div class="form-group full">
+          <label>Inspection Findings / Actions Taken</label>
+          <textarea id="logNotes" rows="2" placeholder="Checked outer sleeve, couplings, crimps, no leaks detected."></textarea>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" onclick="closeModal('logModalBackdrop')">Cancel</button>
+        <button type="submit" class="btn-success">Record Check & Update Dates</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- SINGLE QR TAG STICKER MODAL -->
+<div id="qrModalBackdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header no-print">
+      <h3>Printable Physical Hose Tag</h3>
+      <button type="button" class="btn-sm" onclick="closeModal('qrModalBackdrop')">✕</button>
+    </div>
+    <div id="singleStickerContainer"></div>
+    <p id="encodedUrlText" class="no-print" style="font-size:0.75rem; color:#475569; text-align:center; margin-top:10px; word-break:break-all;"></p>
+    <div class="no-print" style="display:flex; justify-content:center; gap:8px; margin-top:14px;">
+      <button type="button" class="btn-primary" onclick="window.print()">Print Sticker</button>
+      <button type="button" class="btn-outline" onclick="closeModal('qrModalBackdrop')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK PRINT A4 MODAL -->
+<div id="bulkModalBackdrop" class="modal-backdrop">
+  <div class="modal" style="max-width:960px;">
+    <div class="modal-header no-print">
+      <h3>All Hose Tags — A4 Print Sheet</h3>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-primary" onclick="window.print()">Print A4 Sheet</button>
+        <button type="button" class="btn-sm" onclick="closeModal('bulkModalBackdrop')">✕</button>
+      </div>
+    </div>
+    <div id="bulkStickerGrid" class="bulk-grid"></div>
+  </div>
+</div>
+
+<!-- SETTINGS / CLOUD SYNC MODAL -->
+<div id="settingsModalBackdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Cloud Sync, Base URL & PIN Settings</h3>
+      <button type="button" class="btn-sm" onclick="closeModal('settingsModalBackdrop')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Firebase Realtime Database URL (For Live Phone Sync)</label>
+        <input id="setFirebaseUrl" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+        <small style="color:#64748b; font-size:0.75rem;">Paste your Firebase RTDB URL so edits made on any phone sync live across all devices.</small>
+      </div>
+      <div class="form-group full">
+        <label>Hosted Website Base URL (Auto-detected when opened on GitHub Pages)</label>
+        <input id="setBaseUrl" placeholder="Paste your live GitHub Pages URL here" />
+      </div>
+      <div class="form-group">
+        <label>Technician PIN (Leave blank to disable PIN)</label>
+        <input id="setPin" maxlength="6" placeholder="1234" />
+      </div>
+      <div class="form-group">
+        <label>Backup / Restore JSON</label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn-outline btn-sm" onclick="exportBackup()">Export</button>
+          <button type="button" class="btn-outline btn-sm" onclick="document.getElementById('importFile').click()">Import</button>
+          <input id="importFile" type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+      <button type="button" onclick="closeModal('settingsModalBackdrop')">Cancel</button>
+      <button type="button" class="btn-primary" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastMsg" class="toast"></div>
+
+<script>
+const SafeStore = (function() {
+  const mem = {};
+  return {
+    get: function(k) {
+      try { return window.localStorage.getItem(k); } catch (e) { return mem[k] || null; }
+    },
+    set: function(k, v) {
+      mem[k] = v;
+      try { window.localStorage.setItem(k, v); } catch (e) {}
+    }
+  };
+})();
+
+const STORAGE_KEY = "keller_hose_tags_v1";
+const SETTINGS_KEY = "keller_hose_settings_v1";
+
+const DEFAULT_DATA = {
+  "HT-101": {
+    tagId: "HT-101",
+    length: "15 m",
+    diameter: "25 mm (1 in)",
+    maxPressure: "350 Bar",
+    purchaseDate: "2026-01-15",
+    location: "Vibrator Unit V1",
+    lastSafety: "2026-09-10",
+    nextSafety: "2027-03-10",
+    lastService: "2026-09-10",
+    nextService: "2027-03-10",
+    notes: "High-pressure hydraulic feed line with safety whip check installed.",
+    logs: [
+      {
+        date: "2026-09-10",
+        type: "Safety & Service",
+        result: "PASS - Safe for Use",
+        nextDue: "2027-03-10",
+        tech: "Mr Prasad",
+        notes: "Inspected outer abrasion jacket, ferrule crimps, and whip arrestor."
+      }
+    ]
+  },
+  "HT-102": {
+    tagId: "HT-102",
+    length: "20 m",
+    diameter: "32 mm (1.25 in)",
+    maxPressure: "400 Bar",
+    purchaseDate: "2025-11-20",
+    location: "C6 Rig Hydraulic Manifold",
+    lastSafety: "2026-06-05",
+    nextSafety: "2026-12-05",
+    lastService: "2026-06-05",
+    nextService: "2026-12-05",
+    notes: "Main manifold return line.",
+    logs: []
+  },
+  "HT-103": {
+    tagId: "HT-103",
+    length: "10 m",
+    diameter: "19 mm (0.75 in)",
+    maxPressure: "280 Bar",
+    purchaseDate: "2025-05-02",
+    location: "XCMG Auxiliary Line",
+    lastSafety: "2026-04-01",
+    nextSafety: "2026-10-01",
+    lastService: "2026-04-01",
+    nextService: "2026-10-01",
+    notes: "Scheduled for 6-month safety re-certification.",
+    logs: []
+  }
+};
+
+let hoses = {};
+let settings = { firebaseUrl: "", baseUrl: "", pin: "1234" };
+let pendingPinAction = null;
+
+function showToast(msg) {
+  const el = document.getElementById("toastMsg");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function getScannedTagId() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("tag")) return params.get("tag").trim();
+  const h = window.location.hash.replace(/^#/, "").trim();
+  if (h.startsWith("tag=")) return decodeURIComponent(h.slice(4)).trim();
+  if (h.startsWith("tag/")) return decodeURIComponent(h.slice(4)).trim();
+  return null;
+}
+
+function getEffectiveBaseUrl() {
+  const current = window.location.href.split("?")[0].split("#")[0];
+  if (current.startsWith("https://") && !current.includes("usercontent.goog")) {
+    return current;
+  }
+  if (settings.baseUrl && settings.baseUrl.trim()) {
+    return settings.baseUrl.trim().split("?")[0].split("#")[0];
+  }
+  return current;
+}
+
+function buildTagUrl(tagId) {
+  const base = getEffectiveBaseUrl();
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}tag=${encodeURIComponent(tagId)}`;
+}
+
+async function loadState() {
+  try {
+    const savedSettings = SafeStore.get(SETTINGS_KEY);
+    if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
+  } catch (e) {}
+
+  try {
+    const savedLocal = SafeStore.get(STORAGE_KEY);
+    hoses = savedLocal ? JSON.parse(savedLocal) : JSON.parse(JSON.stringify(DEFAULT_DATA));
+  } catch (e) {
+    hoses = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+
+  if (settings.firebaseUrl) {
+    try {
+      const cleanUrl = settings.firebaseUrl.replace(/\/+$/, "") + "/hoses.json";
+      const res = await fetch(cleanUrl);
+      if (res.ok) {
+        const cloudData = await res.json();
+        if (cloudData && typeof cloudData === "object") {
+          hoses = cloudData;
+          SafeStore.set(STORAGE_KEY, JSON.stringify(hoses));
+        } else {
+          await syncToCloud();
+        }
+        updateSyncIndicator(true);
+      }
+    } catch (err) {
+      updateSyncIndicator(false);
+    }
+  } else {
+    updateSyncIndicator(false);
+  }
+}
+
+async function syncToCloud() {
+  SafeStore.set(STORAGE_KEY, JSON.stringify(hoses));
+  if (!settings.firebaseUrl) return;
+  try {
+    const cleanUrl = settings.firebaseUrl.replace(/\/+$/, "") + "/hoses.json";
+    const res = await fetch(cleanUrl, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(hoses)
+    });
+    updateSyncIndicator(res.ok);
+  } catch (e) {
+    updateSyncIndicator(false);
+  }
+}
+
+function updateSyncIndicator(isCloudConnected) {
+  const el = document.getElementById("syncIndicator");
+  if (!el) return;
+  if (isCloudConnected) {
+    el.textContent = "Live Cloud Sync Connected";
+    el.classList.add("cloud");
+  } else {
+    el.textContent = settings.firebaseUrl ? "Offline / Local Fallback" : "Local Storage Mode";
+    el.classList.remove("cloud");
+  }
+}
+
+function requirePinThen(callbackFn) {
+  const requiredPin = (settings.pin || "").trim();
+  if (!requiredPin) {
+    callbackFn();
+    return;
+  }
+  pendingPinAction = callbackFn;
+  document.getElementById("pinInputField").value = "";
+  document.getElementById("pinErrorMsg").style.display = "none";
+  openModal("pinModalBackdrop");
+  setTimeout(() => document.getElementById("pinInputField").focus(), 50);
+}
+
+function submitPinModal(e) {
+  e.preventDefault();
+  const entered = document.getElementById("pinInputField").value.trim();
+  const requiredPin = (settings.pin || "1234").trim();
+  if (entered !== requiredPin) {
+    document.getElementById("pinErrorMsg").style.display = "block";
+    return;
+  }
+  closeModal("pinModalBackdrop");
+  if (typeof pendingPinAction === "function") {
+    const fn = pendingPinAction;
+    pendingPinAction = null;
+    fn();
+  }
+}
+
+function getStatusInfo(hose) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dates = [hose.nextSafety, hose.nextService].filter(Boolean).map(d => new Date(d));
+  if (!dates.length) return { label: "NO DUE DATE", cls: "st-warn" };
+  const earliest = new Date(Math.min(...dates));
+  const diffDays = Math.ceil((earliest - today) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return { label: `OVERDUE (${Math.abs(diffDays)}d)`, cls: "st-due" };
+  if (diffDays <= 30) return { label: `DUE IN ${diffDays}d`, cls: "st-warn" };
+  return { label: "ACTIVE / SAFE", cls: "st-ok" };
+}
+
+function renderApp() {
+  const scannedId = getScannedTagId();
+  if (scannedId) {
+    document.getElementById("adminView").style.display = "none";
+    document.getElementById("adminHeaderBtns").style.display = "none";
+    document.getElementById("modeBadge").textContent = "INDIVIDUAL TAG SCAN";
+    document.getElementById("scanView").style.display = "block";
+    renderSingleTagScanView(scannedId);
+  } else {
+    document.getElementById("scanView").style.display = "none";
+    document.getElementById("adminView").style.display = "block";
+    document.getElementById("adminHeaderBtns").style.display = "flex";
+    document.getElementById("modeBadge").textContent = "ADMIN PORTAL";
+    const notice = document.getElementById("localHostNotice");
+    const base = getEffectiveBaseUrl();
+    notice.style.display = (!base.startsWith("https://") || base.includes("usercontent.goog")) ? "block" : "none";
+    renderAdminList();
+  }
+}
+
+function renderAdminList() {
+  const grid = document.getElementById("hoseGrid");
+  const q = (document.getElementById("searchInput").value || "").toLowerCase();
+  const list = Object.values(hoses).filter(h => {
+    const st = getStatusInfo(h).label.toLowerCase();
+    return (
+      h.tagId.toLowerCase().includes(q) ||
+      (h.diameter || "").toLowerCase().includes(q) ||
+      (h.maxPressure || "").toLowerCase().includes(q) ||
+      (h.location || "").toLowerCase().includes(q) ||
+      st.includes(q)
+    );
+  });
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="card"><p>No hose tags found. Click <strong>+ Add New Hose</strong> to register one.</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(h => {
+    const st = getStatusInfo(h);
+    return `
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <div class="tag-title">${escapeHtml(h.tagId)}</div>
+            <div style="font-size:0.8rem; color:#64748b;">${escapeHtml(h.location || "Unassigned Equipment")}</div>
+          </div>
+          <span class="status-badge ${st.cls}">${st.label}</span>
+        </div>
+        <div class="specs-list">
+          <div class="spec-item"><span class="spec-label">Length</span><span class="spec-val">${escapeHtml(h.length)}</span></div>
+          <div class="spec-item"><span class="spec-label">Diameter Size</span><span class="spec-val">${escapeHtml(h.diameter)}</span></div>
+          <div class="spec-item"><span class="spec-label">Max Pressure</span><span class="spec-val">${escapeHtml(h.maxPressure)}</span></div>
+          <div class="spec-item"><span class="spec-label">Purchase Date</span><span class="spec-val">${escapeHtml(h.purchaseDate)}</span></div>
+          <div class="spec-item"><span class="spec-label">Next Safety Check</span><span class="spec-val">${escapeHtml(h.nextSafety)}</span></div>
+          <div class="spec-item"><span class="spec-label">Next Service Due</span><span class="spec-val">${escapeHtml(h.nextService)}</span></div>
+        </div>
+        <div class="card-actions">
+          <button type="button" class="btn-primary btn-sm" onclick="openSingleQrModal('${escapeAttr(h.tagId)}')">QR Sticker</button>
+          <button type="button" class="btn-outline btn-sm" onclick="simulateScan('${escapeAttr(h.tagId)}')">Preview Scan</button>
+          <button type="button" class="btn-outline btn-sm" onclick="requirePinThen(() => openTagModal('${escapeAttr(h.tagId)}'))">Edit</button>
+          <button type="button" class="btn-danger btn-sm" onclick="requirePinThen(() => deleteHose('${escapeAttr(h.tagId)}'))">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderSingleTagScanView(tagId) {
+  const container = document.getElementById("scanView");
+  const hose = hoses[tagId] || Object.values(hoses).find(h => h.tagId.toLowerCase() === tagId.toLowerCase());
+
+  if (!hose) {
+    container.innerHTML = `
+      <div class="section-box" style="text-align:center; padding:32px 18px;">
+        <h2 style="color:#dc2626; margin-bottom:8px;">Hose Tag "${escapeHtml(tagId)}" Not Found</h2>
+        <p style="color:#475569;">This QR code tag ID has not been registered in the database yet.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const st = getStatusInfo(hose);
+  const logsHtml = (hose.logs && hose.logs.length)
+    ? hose.logs.slice().reverse().map(l => `
+        <div class="log-item">
+          <div class="log-meta">
+            <span>${escapeHtml(l.type)} — ${escapeHtml(l.result)}</span>
+            <span>${escapeHtml(l.date)}</span>
+          </div>
+          <div style="color:#334155; margin-bottom:3px;">${escapeHtml(l.notes || "No remarks")}</div>
+          <div style="font-size:0.76rem; color:#64748b;">Technician: <strong>${escapeHtml(l.tech)}</strong> | Next Due Set: <strong>${escapeHtml(l.nextDue)}</strong></div>
+        </div>
+      `).join("")
+    : `<p style="font-size:0.85rem; color:#64748b;">No inspection logs recorded yet.</p>`;
+
+  container.innerHTML = `
+    <div class="scan-banner ${st.cls}">
+      <div>
+        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase;">Hose Tag ID</div>
+        <div style="font-size:1.5rem; font-weight:900;">${escapeHtml(hose.tagId)}</div>
+      </div>
+      <div style="text-align:right;">
+        <span class="status-badge ${st.cls}" style="font-size:0.85rem;">${st.label}</span>
+        <div style="font-size:0.78rem; margin-top:4px; font-weight:600;">${escapeHtml(hose.location || "")}</div>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
+      <button type="button" class="btn-success" style="flex:1;" onclick="requirePinThen(() => openLogModal('${escapeAttr(hose.tagId)}'))">+ Log Safety / Service Check</button>
+      <button type="button" class="btn-primary" style="flex:1;" onclick="requirePinThen(() => openTagModal('${escapeAttr(hose.tagId)}'))">Edit Tag Details</button>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Safety & Service Schedule</div>
+      <div class="specs-list">
+        <div class="spec-item"><span class="spec-label">Last Safety Check</span><span class="spec-val">${escapeHtml(hose.lastSafety)}</span></div>
+        <div class="spec-item"><span class="spec-label">Next Safety Check Due</span><span class="spec-val">${escapeHtml(hose.nextSafety)}</span></div>
+        <div class="spec-item"><span class="spec-label">Last Service Date</span><span class="spec-val">${escapeHtml(hose.lastService)}</span></div>
+        <div class="spec-item"><span class="spec-label">Next Service Due</span><span class="spec-val">${escapeHtml(hose.nextService)}</span></div>
+      </div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Hose Tag Specifications</div>
+      <div class="specs-list">
+        <div class="spec-item"><span class="spec-label">Tag ID</span><span class="spec-val">${escapeHtml(hose.tagId)}</span></div>
+        <div class="spec-item"><span class="spec-label">Length</span><span class="spec-val">${escapeHtml(hose.length)}</span></div>
+        <div class="spec-item"><span class="spec-label">Diameter Size</span><span class="spec-val">${escapeHtml(hose.diameter)}</span></div>
+        <div class="spec-item"><span class="spec-label">Max Pressure</span><span class="spec-val">${escapeHtml(hose.maxPressure)}</span></div>
+        <div class="spec-item"><span class="spec-label">Purchase Date</span><span class="spec-val">${escapeHtml(hose.purchaseDate)}</span></div>
+        <div class="spec-item"><span class="spec-label">Assigned Unit</span><span class="spec-val">${escapeHtml(hose.location || "—")}</span></div>
+      </div>
+      ${hose.notes ? `<div style="margin-top:10px; font-size:0.85rem; color:#334155; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;"><strong>Remarks:</strong> ${escapeHtml(hose.notes)}</div>` : ""}
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Inspection & Service History</div>
+      ${logsHtml}
+    </div>
+  `;
+}
+
+function createStickerHtml(hose) {
+  const targetUrl = buildTagUrl(hose.tagId);
+  const encoded = encodeURIComponent(targetUrl);
+  const primaryImg = `https://quickchart.io/qr?text=${encoded}&size=300&margin=3&ecLevel=M`;
+  const backupImg = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=16&ecc=M&data=${encoded}`;
+  return `
+    <div class="hose-tag-sticker">
+      <div class="sticker-grid">
+        <div class="sticker-left">
+          <div class="sticker-heading">HOSE TAG</div>
+          <div class="sticker-qr-frame">
+            <img src="${primaryImg}" onerror="this.onerror=null;this.src='${backupImg}';" alt="QR Code for ${escapeAttr(hose.tagId)}" />
+          </div>
+        </div>
+        <div class="sticker-right">
+          <div class="sticker-field"><span>TAG ID:</span><span>${escapeHtml(hose.tagId)}</span></div>
+          <div class="sticker-field"><span>LENGTH:</span><span>${escapeHtml(hose.length)}</span></div>
+          <div class="sticker-field"><span>DIAMETER SIZE:</span><span>${escapeHtml(hose.diameter)}</span></div>
+          <div class="sticker-field"><span>MAX PRESSURE:</span><span>${escapeHtml(hose.maxPressure)}</span></div>
+          <div class="sticker-field"><span>PURCHASE DATE:</span><span>${escapeHtml(hose.purchaseDate)}</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openSingleQrModal(tagId) {
+  const hose = hoses[tagId];
+  if (!hose) return;
+  document.getElementById("singleStickerContainer").innerHTML = createStickerHtml(hose);
+  document.getElementById("encodedUrlText").textContent = "QR Encoded Link: " + buildTagUrl(hose.tagId);
+  openModal("qrModalBackdrop");
+}
+
+function openBulkPrint() {
+  const grid = document.getElementById("bulkStickerGrid");
+  const list = Object.values(hoses);
+  grid.innerHTML = list.map(h => createStickerHtml(h)).join("");
+  openModal("bulkModalBackdrop");
+}
+
+function simulateScan(tagId) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("tag", tagId);
+  window.location.href = url.toString();
+}
+
+function openTagModal(tagId = null) {
+  const form = document.getElementById("tagForm");
+  form.reset();
+  if (tagId && hoses[tagId]) {
+    const h = hoses[tagId];
+    document.getElementById("tagModalTitle").textContent = `Edit Hose Tag (${h.tagId})`;
+    document.getElementById("editOriginalId").value = h.tagId;
+    document.getElementById("fTagId").value = h.tagId;
+    document.getElementById("fLength").value = h.length;
+    document.getElementById("fDiameter").value = h.diameter;
+    document.getElementById("fPressure").value = h.maxPressure;
+    document.getElementById("fPurchaseDate").value = h.purchaseDate;
+    document.getElementById("fLocation").value = h.location || "";
+    document.getElementById("fLastSafety").value = h.lastSafety;
+    document.getElementById("fNextSafety").value = h.nextSafety;
+    document.getElementById("fLastService").value = h.lastService;
+    document.getElementById("fNextService").value = h.nextService;
+    document.getElementById("fNotes").value = h.notes || "";
+  } else {
+    document.getElementById("tagModalTitle").textContent = "Register New Hose Tag";
+    document.getElementById("editOriginalId").value = "";
+    const today = new Date().toISOString().split("T")[0];
+    const next6m = new Date(Date.now() + 180 * 86400000).toISOString().split("T")[0];
+    document.getElementById("fPurchaseDate").value = today;
+    document.getElementById("fLastSafety").value = today;
+    document.getElementById("fNextSafety").value = next6m;
+    document.getElementById("fLastService").value = today;
+    document.getElementById("fNextService").value = next6m;
+  }
+  openModal("tagModalBackdrop");
+}
+
+async function saveHoseForm(e) {
+  e.preventDefault();
+  const origId = document.getElementById("editOriginalId").value.trim();
+  const newId = document.getElementById("fTagId").value.trim();
+  const existingLogs = (origId && hoses[origId] && hoses[origId].logs) ? hoses[origId].logs : [];
+
+  if (origId && origId !== newId) delete hoses[origId];
+
+  hoses[newId] = {
+    tagId: newId,
+    length: document.getElementById("fLength").value.trim(),
+    diameter: document.getElementById("fDiameter").value.trim(),
+    maxPressure: document.getElementById("fPressure").value.trim(),
+    purchaseDate: document.getElementById("fPurchaseDate").value,
+    location: document.getElementById("fLocation").value.trim(),
+    lastSafety: document.getElementById("fLastSafety").value,
+    nextSafety: document.getElementById("fNextSafety").value,
+    lastService: document.getElementById("fLastService").value,
+    nextService: document.getElementById("fNextService").value,
+    notes: document.getElementById("fNotes").value.trim(),
+    logs: existingLogs
+  };
+
+  await syncToCloud();
+  closeModal("tagModalBackdrop");
+  renderApp();
+  showToast(`Saved ${newId}`);
+}
+
+async function deleteHose(tagId) {
+  delete hoses[tagId];
+  await syncToCloud();
+  renderApp();
+  showToast(`Deleted ${tagId}`);
+}
+
+function openLogModal(tagId) {
+  document.getElementById("logTagId").value = tagId;
+  document.getElementById("logModalTitle").textContent = `Log Check — ${tagId}`;
+  const today = new Date().toISOString().split("T")[0];
+  const next6m = new Date(Date.now() + 180 * 86400000).toISOString().split("T")[0];
+  document.getElementById("logDate").value = today;
+  document.getElementById("logNextDue").value = next6m;
+  document.getElementById("logTech").value = "";
+  document.getElementById("logNotes").value = "";
+  openModal("logModalBackdrop");
+}
+
+async function saveLogEntry(e) {
+  e.preventDefault();
+  const tagId = document.getElementById("logTagId").value;
+  const hose = hoses[tagId];
+  if (!hose) return;
+
+  const type = document.getElementById("logType").value;
+  const result = document.getElementById("logResult").value;
+  const date = document.getElementById("logDate").value;
+  const nextDue = document.getElementById("logNextDue").value;
+  const tech = document.getElementById("logTech").value.trim();
+  const notes = document.getElementById("logNotes").value.trim();
+
+  if (type === "Safety Check" || type === "Safety & Service") {
+    hose.lastSafety = date;
+    hose.nextSafety = nextDue;
+  }
+  if (type === "Service / Maintenance" || type === "Safety & Service") {
+    hose.lastService = date;
+    hose.nextService = nextDue;
+  }
+
+  hose.logs = hose.logs || [];
+  hose.logs.push({ date, type, result, nextDue, tech, notes });
+
+  await syncToCloud();
+  closeModal("logModalBackdrop");
+  renderApp();
+  showToast(`Logged check for ${tagId}`);
+}
+
+function openSettings() {
+  document.getElementById("setFirebaseUrl").value = settings.firebaseUrl || "";
+  document.getElementById("setBaseUrl").value = settings.baseUrl || getEffectiveBaseUrl();
+  document.getElementById("setPin").value = settings.pin ?? "1234";
+  openModal("settingsModalBackdrop");
+}
+
+async function saveSettings() {
+  settings.firebaseUrl = document.getElementById("setFirebaseUrl").value.trim();
+  settings.baseUrl = document.getElementById("setBaseUrl").value.trim();
+  settings.pin = document.getElementById("setPin").value.trim();
+  SafeStore.set(SETTINGS_KEY, JSON.stringify(settings));
+  closeModal("settingsModalBackdrop");
+  await loadState();
+  renderApp();
+  showToast("Settings saved");
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(hoses, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `hose_tags_backup_${new Date().toISOString().split("T")[0]}.json`;
+  a.click();
+}
+
+function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(ev) {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (parsed && typeof parsed === "object") {
+        hoses = parsed;
+        await syncToCloud();
+        renderApp();
+        showToast("Backup restored");
+      }
+    } catch (err) {
+      showToast("Invalid JSON file");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function escapeHtml(str) {
+  return String(str ?? "").replace(/[&<>"']/g, m => ({
+    "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+  }[m]));
+}
+function escapeAttr(str) {
+  return String(str ?? "").replace(/'/g, "\\'");
+}
+
+(async function init() {
+  await loadState();
+  renderApp();
+})();
+</script>
+</body>
+</html>
