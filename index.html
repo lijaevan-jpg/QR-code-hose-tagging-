@@ -1,0 +1,85 @@
+-- Keller Hose Tagging & Inspection System
+-- Run this in Supabase Dashboard > SQL Editor.
+-- Public users can READ records for QR scanning.
+-- Only signed-in Supabase users can CREATE / UPDATE / DELETE records.
+
+create table if not exists public.hose_records (
+  id text primary key,
+  len text not null default '-',
+  dia text not null default '-',
+  pres text not null default '-',
+  pur date,
+  last_safe date,
+  next_safe date,
+  last_serv date,
+  next_serv date,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.hose_inspections (
+  id uuid primary key default gen_random_uuid(),
+  hose_id text not null references public.hose_records(id) on update cascade on delete cascade,
+  inspection_date date not null,
+  next_due_date date,
+  check_type text not null,
+  technician text not null default 'Technician',
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists hose_inspections_hose_date_idx
+  on public.hose_inspections (hose_id, inspection_date desc);
+
+alter table public.hose_records enable row level security;
+alter table public.hose_inspections enable row level security;
+
+grant select on public.hose_records to anon, authenticated;
+grant insert, update, delete on public.hose_records to authenticated;
+grant select on public.hose_inspections to anon, authenticated;
+grant insert on public.hose_inspections to authenticated;
+
+drop policy if exists "Anyone can view hose records for QR scans" on public.hose_records;
+create policy "Anyone can view hose records for QR scans"
+on public.hose_records for select
+to anon, authenticated
+using (true);
+
+drop policy if exists "Signed-in staff can manage hose records" on public.hose_records;
+create policy "Signed-in staff can manage hose records"
+on public.hose_records for all
+to authenticated
+using (auth.uid() is not null)
+with check (auth.uid() is not null);
+
+drop policy if exists "Anyone can view inspection history for QR scans" on public.hose_inspections;
+create policy "Anyone can view inspection history for QR scans"
+on public.hose_inspections for select
+to anon, authenticated
+using (true);
+
+drop policy if exists "Signed-in staff can add inspection history" on public.hose_inspections;
+create policy "Signed-in staff can add inspection history"
+on public.hose_inspections for insert
+to authenticated
+with check (auth.uid() is not null);
+
+-- Initial sample hose records from the existing HTML.
+-- Existing records are not overwritten if they are already in the database.
+insert into public.hose_records
+  (id, len, dia, pres, pur, last_safe, next_safe, last_serv, next_serv)
+values
+  ('HT-101', '15 m', '25 mm (1 in)', '350 Bar', '2026-01-15', '2026-09-10', '2027-03-10', '2026-09-10', '2027-03-10'),
+  ('HT-102', '20 m', '32 mm (1.25 in)', '400 Bar', '2025-11-20', '2026-06-05', '2026-12-05', '2026-06-05', '2026-12-05'),
+  ('HT-103', '10 m', '19 mm (0.75 in)', '280 Bar', '2025-05-02', '2026-04-01', '2026-10-01', '2026-04-01', '2026-10-01')
+on conflict (id) do nothing;
+
+insert into public.hose_inspections
+  (hose_id, inspection_date, next_due_date, check_type, technician, notes)
+select 'HT-101', '2026-09-10', '2027-03-10', 'Safety & Service',
+       'Mr Prasad', 'All fittings & whip check OK'
+where not exists (
+  select 1 from public.hose_inspections
+  where hose_id = 'HT-101'
+    and inspection_date = '2026-09-10'
+    and technician = 'Mr Prasad'
+);
