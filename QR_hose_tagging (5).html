@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hose Tagging & Safety Inspection</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
+    header { background: #0f172a; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+    .sync-pill { font-size: 0.72rem; padding: 3px 8px; border-radius: 99px; background: #1e293b; color: #94a3b8; }
+    .sync-pill.live { background: #14532d; color: #86efac; }
+    .sync-pill.off { background: #7c2d12; color: #fed7aa; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 14px; font-weight: bold; font-size: 0.85rem; background: #e2e8f0; color: #0f172a; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .wrap { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; }
+    .card h2 { margin: 0 0 8px 0; font-size: 1.25rem; display: flex; justify-content: space-between; gap: 8px; }
+    .badge { font-size: 0.72rem; padding: 4px 8px; border-radius: 99px; background: #dcfce7; color: #166534; white-space: nowrap; }
+    .badge.due { background: #fee2e2; color: #991b1b; }
+    .row strong { text-align: right; overflow-wrap: anywhere; }
+    .row { font-size: 0.88rem; margin: 5px 0; display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 4px; gap: 8px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+
+    /* Printable PDF Header */
+    .pdf-doc-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #002b5c; padding-bottom: 10px; margin-bottom: 18px; }
+    .pdf-doc-title { font-size: 1.1rem; font-weight: 900; color: #002b5c; }
+    .pdf-doc-sub { font-size: 0.78rem; color: #475569; margin-top: 2px; }
+
+    /* Physical Hose Tag Sticker - Matched to Engraved Metal Plate */
+    .sticker { background: #fff; border: 3px solid #000; border-radius: 16px; padding: 14px 16px; max-width: 480px; margin: 0 auto; }
+    .sticker-top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; }
+    .sticker-title { font-size: 1.25rem; font-weight: 900; letter-spacing: 0.04em; color: #0f172a; }
+    .sticker-body { display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; align-items: center; }
+    .sticker-left { text-align: center; }
+    .qr-box { border: 2px solid #000; border-radius: 14px; padding: 6px; display: inline-block; background: #fff; }
+    .qr-box img { width: 156px; height: 156px; display: block; }
+    .sticker-right { display: flex; flex-direction: column; gap: 7px; }
+    .pill { border: 2px solid #000; border-radius: 10px; padding: 6px 10px; font-size: 0.76rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 29px; }
+    .pill span:last-child { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+    .bulk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    /* Modal */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal.show { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.75rem; font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
+    .field input, .field select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+
+    @media (max-width: 650px) {
+      .bulk-grid, .sticker-body { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, .no-print, #mainList, #singleTagPage { display: none !important; }
+      .modal { position: static; background: none; padding: 0; display: none !important; }
+      .modal.show { display: block !important; }
+      .modal-box { box-shadow: none; max-width: 100%; width: 100%; padding: 0; max-height: none; overflow: visible; }
+      .sticker { break-inside: avoid; page-break-inside: avoid; margin-bottom: 14px; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="no-print">
+  <h1>
+    HOSE TAGGING & INSPECTION SYSTEM
+    <span id="syncBadge" class="sync-pill">Syncing...</span>
+  </h1>
+  <button id="homeBtn" onclick="goHome()" style="display:none;">&#8592; Home</button>
+  <div id="topBtns" style="display:flex; gap:8px; flex-wrap:wrap;">
+    <button class="btn-blue" onclick="openAddModal()">+ Add New Hose</button>
+    <button onclick="openBulkModal()">Print All Tags (PDF)</button>
+    <button onclick="restoreDefaults()">Restore Default Hoses</button>
+  </div>
+</header>
+
+<div id="mainList" class="wrap">
+  <div id="cardsGrid" class="grid"></div>
+</div>
+
+<div id="singleTagPage" class="wrap" style="display:none; max-width:600px;"></div>
+
+<!-- Single QR Sticker Modal -->
+<div id="qrModal" class="modal">
+  <div class="modal-box">
+    <div id="singlePdfHeader"></div>
+    <div id="stickerTarget"></div>
+    <p id="qrLinkText" class="no-print" style="font-size:0.75rem; color:#475569; text-align:center; word-break:break-all; margin:10px 0;"></p>
+    <div class="no-print" style="display:flex; justify-content:center; gap:8px;">
+      <button class="btn-blue" onclick="window.print()">Print / Save PDF</button>
+      <button onclick="closeModals()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Print All Tags Modal -->
+<div id="bulkModal" class="modal">
+  <div class="modal-box" style="max-width:940px;">
+    <div class="no-print" style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px;">
+      <button class="btn-blue" onclick="window.print()">Print / Save PDF</button>
+      <button onclick="closeModals()">Close</button>
+    </div>
+    <div id="bulkPdfHeader"></div>
+    <div id="bulkGrid" class="bulk-grid"></div>
+  </div>
+</div>
+
+<!-- Add / Edit Hose Modal -->
+<div id="editModal" class="modal">
+  <div class="modal-box">
+    <h3 id="editHeading" style="margin-top:0;">Add / Edit Hose Tag</h3>
+    <input type="hidden" id="origId" />
+    <div class="field"><label>Tag ID</label><input id="inId" placeholder="e.g. Grout hose or HT-104" /></div>
+    <div class="field"><label>Inventory Number</label><input id="inInv" placeholder="e.g. INV-0012" /></div>
+    <div class="field"><label>Product</label><input id="inProduct" placeholder="Product name" /></div>
+    <div class="field"><label>Equipment / Machine</label><input id="inEquip" placeholder="e.g. Grout pump" /></div>
+    <div class="field"><label>Department / Location</label><input id="inDept" placeholder="e.g. Yard, E&M" /></div>
+    <div class="field"><label>Hose Specification</label><input id="inSpec" placeholder="e.g. standard, size, rating" /></div>
+    <div class="field"><label>Colour</label><input id="inColour" placeholder="e.g. Black" /></div>
+    <div class="field"><label>Length</label><input id="inLen" placeholder="15 m" /></div>
+    <div class="field"><label>Usage / Purpose</label><input id="inUsage" placeholder="What the hose is used for" /></div>
+    <div class="field"><label>Connection / Coupling Type</label><input id="inCoupling" placeholder="e.g. Camlock" /></div>
+    <div class="field"><label>Safety Factors / Protection Installed</label><input id="inProtect" placeholder="e.g. Whip check, sleeve" /></div>
+    <div class="field"><label>Condition</label>
+      <select id="inCond"><option value="">- Select -</option><option>Good</option><option>Fair</option><option>Needs Repair</option><option>Damaged - Do Not Use</option></select>
+    </div>
+    <div class="field"><label>Purchase Year</label><input id="inYear" type="number" min="1980" max="2100" placeholder="2026" /></div>
+    <div class="field"><label>Last Safety Check</label><input id="inLastSafe" type="date" /></div>
+    <div class="field"><label>Next Safety Check Due</label><input id="inNextSafe" type="date" /></div>
+    <div class="field"><label>Last Service Date</label><input id="inLastServ" type="date" /></div>
+    <div class="field"><label>Next Service Due</label><input id="inNextServ" type="date" /></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+      <button onclick="closeModals()">Cancel</button>
+      <button class="btn-green" onclick="saveHose()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log Inspection Modal -->
+<div id="logModal" class="modal">
+  <div class="modal-box">
+    <h3 style="margin-top:0;">Log Safety / Service Check</h3>
+    <input type="hidden" id="logId" />
+    <div class="field"><label>Check Type</label>
+      <select id="logType">
+        <option value="Safety & Service">Safety & Service</option>
+        <option value="Safety Check">Safety Check Only</option>
+        <option value="Service">Service Only</option>
+      </select>
+    </div>
+    <div class="field"><label>Inspection Date</label><input id="logDate" type="date" /></div>
+    <div class="field"><label>Next Due Date</label><input id="logNext" type="date" /></div>
+    <div class="field"><label>Technician Name</label><input id="logTech" placeholder="e.g. Jaevan" /></div>
+    <div class="field"><label>Notes</label><input id="logNote" placeholder="Passed visual & pressure check" /></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+      <button onclick="closeModals()">Cancel</button>
+      <button class="btn-green" onclick="saveLog()">Save Inspection</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ===== CLOUD SETTING =====
+     "/api/hoses"  = your existing server (GET returns all hoses, POST saves all hoses)
+     Firebase      = paste e.g. "https://YOUR-PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app/hoses.json" */
+  const CLOUD_URL = "https://qr-hose-tagging-default-rtdb.asia-southeast1.firebasedatabase.app/hoses.json";
+
+  const IS_FIREBASE = /^https:\/\/[^/]+\.(firebaseio\.com|firebasedatabase\.app)\/.+\.json$/.test(CLOUD_URL);
+  const STORE_KEY = "keller_hose_local_cache_v5";
+  const QUEUE_KEY = "keller_hose_pending_v1";   // changes not yet confirmed in the cloud
+  const CONFIRM_MS = 60000;                     // keep re-checking a new log for this long
+
+  /* Pre-loaded with your exact engraved metal tag "Grout hose" + standard tags */
+  const DEFAULT_HOSES = {
+    "Grout hose": {
+      id: "Grout hose", len: "-", dia: "-", pres: "-", pur: "",
+      lastSafe: "", nextSafe: "", lastServ: "", nextServ: "",
+      /* Locks the exact original URL parameters used when engraving the metal plate */
+      fixedQrParams: "tag=Grout+hose&len=-&dia=-&pres=-&pur=&ls=&ns=&lv=&nv=",
+      logs: []
+    },
+    "HT-101": {
+      id: "HT-101", len: "15 m", dia: "25 mm (1 in)", pres: "350 Bar", pur: "2026-01-15",
+      lastSafe: "2026-09-10", nextSafe: "2027-03-10", lastServ: "2026-09-10", nextServ: "2027-03-10",
+      logs: [{ date: "2026-09-10", type: "Safety & Service", tech: "Mr Prasad", note: "All fittings & whip check OK" }]
+    },
+    "HT-102": {
+      id: "HT-102", len: "20 m", dia: "32 mm (1.25 in)", pres: "400 Bar", pur: "2025-11-20",
+      lastSafe: "2026-06-05", nextSafe: "2026-12-05", lastServ: "2026-06-05", nextServ: "2026-12-05",
+      logs: []
+    },
+    "HT-103": {
+      id: "HT-103", len: "10 m", dia: "19 mm (0.75 in)", pres: "280 Bar", pur: "2025-05-02",
+      lastSafe: "2026-04-01", nextSafe: "2026-10-01", lastServ: "2026-04-01", nextServ: "2026-10-01",
+      logs: []
+    }
+  };
+
+  /* [data key, form input id, label] */
+  const FIELDS = [
+    ["inv", "inInv", "Inventory Number"], ["product", "inProduct", "Product"], ["equip", "inEquip", "Equipment / Machine"],
+    ["dept", "inDept", "Department / Location"], ["spec", "inSpec", "Hose Specification"],
+    ["colour", "inColour", "Colour"], ["len", "inLen", "Length"], ["usage", "inUsage", "Usage / Purpose"],
+    ["coupling", "inCoupling", "Connection / Coupling Type"], ["protect", "inProtect", "Safety Factors / Protection"],
+    ["cond", "inCond", "Condition"], ["year", "inYear", "Purchase Year"]
+  ];
+  const yearOf = (h) => h.year || String(h.pur || "").slice(0, 4);
+  const valueOf = (h, k) => k === "year" ? yearOf(h) : (h[k] === "-" ? "" : (h[k] || ""));
+  const rowsFor = (h, keys) => FIELDS.filter(f => !keys || keys.includes(f[0]))
+    .map(f => `<div class="row"><span>${f[2]}:</span><strong>${esc(valueOf(h, f[0]) || "-")}</strong></div>`).join("");
+
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const logKey = (l) => l.id || [l.date, l.type, l.tech, l.note].join("|");
+
+  function dateStr(d) {  // local date (not UTC), so early-morning checks get the right day
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
+  }
+
+  function readStore(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  let memQueue = [];
+  function getQueue() { return readStore(QUEUE_KEY) || memQueue; }
+  function setQueue(q) {
+    memQueue = q;
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+  }
+
+  /* Tidies data from the cloud / cache (Firebase drops empty arrays) */
+  function normalise(data) {
+    const out = {};
+    Object.values(data || {}).forEach(h => {
+      if (!h || !h.id) return;
+      out[h.id] = h;
+      h.removed = Object.values(h.removed || {});
+      h.logs = Object.values(h.logs || {}).filter(l => l && !h.removed.includes(logKey(l)));
+      ["pur", "lastSafe", "nextSafe", "lastServ", "nextServ"].forEach(f => { h[f] = h[f] || ""; });
+    });
+    // "Grout hose" must always exist with its exact engraved QR parameters
+    if (!out["Grout hose"]) out["Grout hose"] = copy(DEFAULT_HOSES["Grout hose"]);
+    out["Grout hose"].fixedQrParams = DEFAULT_HOSES["Grout hose"].fixedQrParams;
+    return out;
+  }
+
+  /* Takes one inspection out and puts the dates back to the check before it */
+  function removeLog(h, key) {
+    h.removed = h.removed || [];
+    if (!h.removed.includes(key)) h.removed.push(key);
+    const gone = h.logs.find(l => logKey(l) === key);
+    if (!gone) return;
+    h.logs = h.logs.filter(l => l !== gone);
+    [["lastSafe", "nextSafe", "Service"], ["lastServ", "nextServ", "Safety Check"]].forEach(([last, next, skip]) => {
+      if (gone.type === skip || !gone.next) return;
+      // later entries that were based on the removed one now point further back
+      h.logs.forEach(l => {
+        if (gone.prev && l.prev && l.prev[last] === gone.date && l.prev[next] === gone.next) {
+          l.prev[last] = gone.prev[last]; l.prev[next] = gone.prev[next];
+        }
+      });
+      if (h[last] !== gone.date || h[next] !== gone.next) return;   // dates came from elsewhere
+      const options = h.logs.filter(l => l.type !== skip && l.next).map(l => [l.date, l.next]);
+      if (gone.prev) options.push([gone.prev[last], gone.prev[next]]);
+      if (!options.length) return;
+      options.sort((a, b) => a[0].localeCompare(b[0]));
+      [h[last], h[next]] = options[options.length - 1];
+    });
+  }
+
+  /* Applies one change on top of the latest data. Safe to run more than once. */
+  function applyOp(data, op) {
+    if (op.kind === "log") {
+      if (!has(data, op.hoseId)) return;
+      const h = data[op.hoseId];
+      if ((h.removed || []).includes(logKey(op.log))) return;
+      if (h.logs.some(l => logKey(l) === logKey(op.log))) return;
+      // remember the dates from before this check, in case it is removed later
+      const prev = { lastSafe: h.lastSafe, nextSafe: h.nextSafe, lastServ: h.lastServ, nextServ: h.nextServ };
+      h.logs.push(Object.assign({ prev }, op.log));   // append only - never replaces other logs
+      const { date, type } = op.log;
+      const next = op.log.next;
+      // an older check that syncs late must not roll back newer dates
+      if (next && type !== "Service" && date >= h.lastSafe) { h.lastSafe = date; h.nextSafe = next; }
+      if (next && type !== "Safety Check" && date >= h.lastServ) { h.lastServ = date; h.nextServ = next; }
+    } else if (op.kind === "unlog") {
+      if (has(data, op.hoseId)) removeLog(data[op.hoseId], op.key);
+    } else if (op.kind === "add") {
+      if (!has(data, op.hose.id)) data[op.hose.id] = copy(op.hose);
+    } else if (op.kind === "edit") {
+      if (!has(data, op.origId)) return;
+      if (op.id !== op.origId && has(data, op.id)) return;
+      const h = Object.assign(data[op.origId], op.changes, { id: op.id });  // only edited fields
+      if (op.id !== op.origId) { delete data[op.origId]; data[op.id] = h; }
+    } else if (op.kind === "delete") {
+      delete data[op.hoseId];
+    } else if (op.kind === "restore") {
+      Object.keys(DEFAULT_HOSES).forEach(k => { if (!has(data, k)) data[k] = copy(DEFAULT_HOSES[k]); });
+    }
+  }
+
+  const cached = readStore(STORE_KEY);
+  let db = normalise(cached || copy(DEFAULT_HOSES));
+
+  // One-time: logs saved by the previous version only on this phone get queued for upload
+  if (cached && readStore(QUEUE_KEY) === null) {
+    const old = [];
+    Object.values(db).forEach(h => {
+      const defaults = ((DEFAULT_HOSES[h.id] || {}).logs || []).map(logKey);
+      h.logs.forEach(l => {
+        if (!defaults.includes(logKey(l))) old.push({ opId: uid(), kind: "log", hoseId: h.id, log: l });
+      });
+    });
+    setQueue(old);
+  }
+  getQueue().forEach(op => applyOp(db, op));
+
+  function saveCache() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) {}
+  }
+
+  function setSyncStatus(text, cls) {
+    const badge = document.getElementById("syncBadge");
+    badge.textContent = text;
+    badge.className = "sync-pill " + (cls || "");
+  }
+
+  async function request(options) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      return await fetch(CLOUD_URL, Object.assign({ cache: "no-store", signal: ctl.signal }, options));
+    } finally { clearTimeout(timer); }
+  }
+
+  /* Fetch latest cloud data -> apply pending changes -> save back (only if something changed) */
+  async function syncOnce() {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const res = await request({ headers: IS_FIREBASE ? { "X-Firebase-ETag": "true" } : {} });
+      if (!res.ok) throw new Error("Cloud read failed: " + res.status);
+      const raw = await res.json();
+      const etag = IS_FIREBASE ? res.headers.get("ETag") : null;
+      const empty = !raw || Object.keys(raw).length === 0;
+      if (!empty && !Object.values(raw).some(h => h && h.id)) throw new Error("Unexpected cloud data");
+
+      // A brand-new empty cloud is seeded from this phone's cache, so cached logs are kept
+      const data = normalise(empty ? copy(db) : raw);
+      const before = empty ? "" : JSON.stringify(data);
+      const queue = getQueue();
+      queue.forEach(op => applyOp(data, op));
+
+      if (JSON.stringify(data) !== before) {
+        setSyncStatus("Syncing...");
+        const headers = { "Content-Type": "application/json" };
+        if (etag) headers["if-match"] = etag;
+        const put = await request({ method: IS_FIREBASE ? "PUT" : "POST", headers, body: JSON.stringify(data) });
+        if (put.status === 412) continue;          // another phone saved first: re-read and merge again
+        if (!put.ok) throw new Error("Cloud save failed: " + put.status);
+      }
+
+      // Drop confirmed changes. New logs are re-checked for a while in case another save replaced them.
+      const done = new Set(queue.map(op => op.opId));
+      const now = Date.now();
+      setQueue(getQueue().filter(op => {
+        if (!done.has(op.opId)) return true;       // added while we were syncing
+        if (op.kind !== "log" || !has(data, op.hoseId)) return false;
+        op.sentAt = op.sentAt || now;
+        return now - op.sentAt < CONFIRM_MS;
+      }));
+
+      getQueue().forEach(op => applyOp(data, op));
+      const changed = JSON.stringify(data) !== JSON.stringify(db);
+      db = data;
+      saveCache();
+      if (changed) startApp();
+      return;
+    }
+    throw new Error("Cloud busy");
+  }
+
+  let syncChain = Promise.resolve();
+  function sync() {  // one sync at a time
+    syncChain = syncChain.then(syncOnce).then(() => {
+      if (getQueue().some(op => !op.sentAt)) setSyncStatus("Syncing...");
+      else setSyncStatus("● Cloud Synced", "live");
+    }).catch(() => {
+      const n = getQueue().filter(op => !op.sentAt).length;
+      setSyncStatus(n ? `Offline - ${n} change(s) waiting` : "Offline - showing saved copy", "off");
+    });
+    return syncChain;
+  }
+
+  /* Every change goes through here: saved on the phone first, then merged into the cloud */
+  function commit(op) {
+    op.opId = uid();
+    setQueue(getQueue().concat(op));
+    applyOp(db, op);
+    saveCache();
+    closeModals();
+    startApp();
+    setSyncStatus("Syncing...");
+    return sync();
+  }
+
+  function restoreDefaults() {
+    if (!confirm("Add back any missing default hoses? Existing hoses and logs are not changed.")) return;
+    commit({ kind: "restore" });
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g,
+      c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function goHome() {
+    closeModals();
+    history.pushState({}, "", window.location.pathname);
+    startApp();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("popstate", () => startApp());
+  window.addEventListener("online", () => sync());
+
+  function getKellerLogoSvg(heightPx) {
+    const h = heightPx || 34;
+    const w = Math.round(h * 3.55);
+    return `
+      <svg width="${w}" height="${h}" viewBox="0 0 355 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KELLER">
+        <polygon points="22,6 22,47 3,27" fill="#FDB913"/>
+        <path d="M26,2 L52,27 L26,49 C29,34 29,18 26,2 Z" fill="#002B5C"/>
+        <polygon points="22,53 22,94 3,73" fill="#FDB913"/>
+        <path d="M26,51 L52,73 L26,98 C29,82 29,66 26,51 Z" fill="#002B5C"/>
+        <text x="68" y="74" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="66" letter-spacing="1" fill="#002B5C">KELLER</text>
+      </svg>
+    `;
+  }
+
+  function renderPdfTopHeader(subtitleText) {
+    const today = dateStr(new Date());
+    return `
+      <div class="pdf-doc-header">
+        <div>
+          <div class="pdf-doc-title">HYDRAULIC HOSE TAG & INSPECTION SHEET</div>
+          <div class="pdf-doc-sub">${esc(subtitleText)} • Generated: ${today}</div>
+        </div>
+        <div style="flex-shrink:0;">${getKellerLogoSvg(36)}</div>
+      </div>
+    `;
+  }
+
+  /* Generates the EXACT URL engraved into the physical QR code so the QR pattern matches 1:1 */
+  function buildTagUrl(h) {
+    const baseUrl = window.location.href.split("?")[0].split("#")[0];
+    if (h.fixedQrParams) {
+      return `${baseUrl}?${h.fixedQrParams}`;
+    }
+    const p = new URLSearchParams();
+    p.set("tag", h.id);
+    p.set("len", h.len || "-");
+    p.set("dia", h.dia || "-");
+    p.set("pres", h.pres || "-");
+    p.set("pur", h.pur || "");
+    p.set("ls", h.lastSafe || "");
+    p.set("ns", h.nextSafe || "");
+    p.set("lv", h.lastServ || "");
+    p.set("nv", h.nextServ || "");
+    return `${baseUrl}?${p.toString()}`;
+  }
+
+  function findHoseById(rawId) {
+    if (!rawId) return null;
+    const clean = rawId.trim().toLowerCase();
+    return Object.values(db).find(x => x && x.id && x.id.trim().toLowerCase() === clean) || null;
+  }
+
+  function closeModals() {
+    document.querySelectorAll(".modal").forEach(m => m.classList.remove("show"));
+  }
+
+  function isOverdue(h) {
+    const today = dateStr(new Date());
+    return (h.nextSafe && h.nextSafe < today) || (h.nextServ && h.nextServ < today);
+  }
+
+  function startApp() {
+    const params = new URLSearchParams(window.location.search);
+    const scanId = params.get("tag");
+    if (scanId) {
+      document.getElementById("mainList").style.display = "none";
+      document.getElementById("topBtns").style.display = "none";
+      document.getElementById("homeBtn").style.display = "block";
+      document.getElementById("singleTagPage").style.display = "block";
+      renderSingleTag(scanId);
+    } else {
+      document.getElementById("singleTagPage").style.display = "none";
+      document.getElementById("topBtns").style.display = "flex";
+      document.getElementById("homeBtn").style.display = "none";
+      document.getElementById("mainList").style.display = "block";
+      renderAdminCards();
+    }
+  }
+
+  function renderAdminCards() {
+    const grid = document.getElementById("cardsGrid");
+    grid.innerHTML = Object.values(db).map(h => {
+      const due = isOverdue(h);
+      const safeId = esc(h.id);
+      const logCount = (h.logs && h.logs.length) ? h.logs.length : 0;
+      return `
+        <div class="card">
+          <h2>
+            <span>${esc(h.id)}</span>
+            <span class="badge ${due ? 'due' : ''}">${due ? 'DUE / OVERDUE' : 'SAFE / ACTIVE'}</span>
+          </h2>
+          ${rowsFor(h, ["inv", "equip", "dept", "spec", "cond"])}
+          <div class="row"><span>Next Safety Check:</span><strong>${esc(h.nextSafe || '-')}</strong></div>
+          <div class="row"><span>Next Service Due:</span><strong>${esc(h.nextServ || '-')}</strong></div>
+          <div class="row"><span>Inspection Logs:</span><strong>${logCount} recorded</strong></div>
+          <div class="actions">
+            <button class="btn-blue" data-id="${safeId}" onclick="showQr(this.dataset.id)">QR Sticker</button>
+            <button data-id="${safeId}" onclick="previewTag(this.dataset.id)">View Tag</button>
+            <button data-id="${safeId}" onclick="openEditModal(this.dataset.id)">Edit</button>
+            <button class="btn-red" data-id="${safeId}" onclick="delHose(this.dataset.id)">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderSingleTag(rawId) {
+    const box = document.getElementById("singleTagPage");
+    const h = findHoseById(rawId);
+    if (!h) {
+      box.innerHTML = `<div class="card"><h2>Loading / Tag "${esc(rawId)}" Not Found</h2><p>Check your internet connection and refresh.</p></div>`;
+      return;
+    }
+    const safeId = esc(h.id);
+    const due = isOverdue(h);
+    const logsHtml = (h.logs && h.logs.length)
+      ? h.logs.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).reverse().map(l => `<div class="row" style="align-items:center;"><span style="flex:1;">${esc(l.date)} (${esc(l.type)}) - ${esc(l.note)}</span><strong>${esc(l.tech)}</strong><button class="btn-red" style="padding:4px 8px; font-size:0.75rem;" data-id="${safeId}" data-key="${esc(logKey(l))}" onclick="removeInspection(this.dataset.id, this.dataset.key)">Remove</button></div>`).join("")
+      : `<p style="font-size:0.85rem; color:#64748b;">No inspection logs yet.</p>`;
+
+    box.innerHTML = `
+      <div class="card">
+        <h2>
+          <span>HOSE TAG: ${esc(h.id)}</span>
+          <span class="badge ${due ? 'due' : ''}">${due ? 'DUE / OVERDUE' : 'SAFE / ACTIVE'}</span>
+        </h2>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button class="btn-green" style="flex:1;" data-id="${safeId}" onclick="openLogModal(this.dataset.id)">+ Log Safety / Service</button>
+          <button class="btn-blue" style="flex:1;" data-id="${safeId}" onclick="openEditModal(this.dataset.id)">Edit Details</button>
+        </div>
+        <div class="row"><span>Last Safety Check:</span><strong>${esc(h.lastSafe || '-')}</strong></div>
+        <div class="row"><span>Next Safety Check Due:</span><strong>${esc(h.nextSafe || '-')}</strong></div>
+        <div class="row"><span>Last Service Date:</span><strong>${esc(h.lastServ || '-')}</strong></div>
+        <div class="row"><span>Next Service Due:</span><strong>${esc(h.nextServ || '-')}</strong></div>
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:10px 0;" />
+        ${rowsFor(h)}
+        <h3 style="margin:14px 0 6px 0; font-size:0.95rem;">Inspection History</h3>
+        ${logsHtml}
+      </div>
+    `;
+  }
+
+  function buildStickerMarkup(h) {
+    const fullUrl = buildTagUrl(h);
+    const qrImgUrl = `https://quickchart.io/qr?text=${encodeURIComponent(fullUrl)}&size=300&margin=3`;
+
+    // Display blank inside pill when value is "-" or empty, matching your engraved plate
+    const showVal = (v) => (!v || v === "-") ? "" : esc(v);
+
+    return `
+      <div class="sticker">
+        <div class="sticker-top-bar">
+          <div class="sticker-title">HOSE TAG</div>
+          <div>${getKellerLogoSvg(24)}</div>
+        </div>
+        <div class="sticker-body">
+          <div class="sticker-left">
+            <div class="qr-box"><img src="${qrImgUrl}" alt="QR Code" /></div>
+          </div>
+          <div class="sticker-right">
+            <div class="pill"><span>TAG ID:</span><span>${showVal(h.id)}</span></div>
+            <div class="pill"><span>LENGTH:</span><span>${showVal(h.len)}</span></div>
+            <div class="pill"><span>HOSE SPECIFICATION:</span><span>${showVal(h.spec)}</span></div>
+            <div class="pill"><span>PURCHASE YEAR:</span><span>${showVal(yearOf(h))}</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function showQr(id) {
+    const h = findHoseById(id);
+    if (!h) return;
+    document.getElementById("singlePdfHeader").innerHTML = renderPdfTopHeader(`Individual Tag Record: ${h.id}`);
+    document.getElementById("stickerTarget").innerHTML = buildStickerMarkup(h);
+    document.getElementById("qrLinkText").textContent = buildTagUrl(h);
+    document.getElementById("qrModal").classList.add("show");
+  }
+
+  function openBulkModal() {
+    const items = Object.values(db);
+    document.getElementById("bulkPdfHeader").innerHTML = renderPdfTopHeader(`Electrical & Mechanical Department • Total Tags: ${items.length}`);
+    document.getElementById("bulkGrid").innerHTML = items.map(h => buildStickerMarkup(h)).join("");
+    document.getElementById("bulkModal").classList.add("show");
+  }
+
+  function previewTag(id) {
+    const h = findHoseById(id);
+    if (!h) return;
+    history.pushState({}, "", buildTagUrl(h));
+    startApp();
+    window.scrollTo(0, 0);
+  }
+
+  function openAddModal() {
+    const today = dateStr(new Date());
+    const next6m = dateStr(new Date(Date.now() + 180 * 86400000));
+    document.getElementById("origId").value = "";
+    document.getElementById("inId").value = "";
+    document.getElementById("inId").readOnly = false;
+    FIELDS.forEach(f => { document.getElementById(f[1]).value = ""; });
+    document.getElementById("inYear").value = today.slice(0, 4);
+    document.getElementById("inLastSafe").value = today;
+    document.getElementById("inNextSafe").value = next6m;
+    document.getElementById("inLastServ").value = today;
+    document.getElementById("inNextServ").value = next6m;
+    document.getElementById("editModal").classList.add("show");
+  }
+
+  let editSnapshot = {};
+  function readForm() {
+    const v = (x) => document.getElementById(x).value.trim();
+    const out = {};
+    FIELDS.forEach(f => { out[f[0]] = v(f[1]); });
+    out.len = out.len || "-";
+    ["lastSafe", "nextSafe", "lastServ", "nextServ"].forEach((k, i) => {
+      out[k] = v(["inLastSafe", "inNextSafe", "inLastServ", "inNextServ"][i]);
+    });
+    return out;
+  }
+
+  function openEditModal(id) {
+    const h = findHoseById(id);
+    if (!h) return;
+    document.getElementById("origId").value = h.id;
+    document.getElementById("inId").value = h.id;
+    document.getElementById("inId").readOnly = !!h.fixedQrParams;  // engraved tag ID is locked
+    FIELDS.forEach(f => { document.getElementById(f[1]).value = valueOf(h, f[0]); });
+    document.getElementById("inLastSafe").value = h.lastSafe;
+    document.getElementById("inNextSafe").value = h.nextSafe;
+    document.getElementById("inLastServ").value = h.lastServ;
+    document.getElementById("inNextServ").value = h.nextServ;
+    editSnapshot = readForm();
+    document.getElementById("editModal").classList.add("show");
+  }
+
+  function saveHose() {
+    const orig = document.getElementById("origId").value;
+    const id = document.getElementById("inId").value.trim();
+    if (!id) { alert("Please enter a Tag ID"); return; }
+    if (/[.#$\[\]\/]/.test(id) || id === "__proto__") { alert("Tag ID cannot contain . # $ [ ] /"); return; }
+    const clash = findHoseById(id);
+    if (clash && clash.id !== orig) { alert("That Tag ID already exists"); return; }
+    const form = readForm();
+
+    if (!orig) {
+      commit({ kind: "add", hose: Object.assign({ id, dia: "-", pres: "-", logs: [] }, form) });
+      return;
+    }
+    const changes = {};
+    Object.keys(form).forEach(k => { if (form[k] !== editSnapshot[k]) changes[k] = form[k]; });
+    commit({ kind: "edit", origId: orig, id, changes });
+  }
+
+  function delHose(id) {
+    const h = findHoseById(id);
+    if (!h) return;
+    if (h.fixedQrParams) { alert("This hose has an engraved metal QR tag and cannot be deleted."); return; }
+    const pin = prompt("Enter PIN to delete (Default: 1234):");
+    if (pin !== "1234") { alert("Wrong PIN"); return; }
+    commit({ kind: "delete", hoseId: h.id });
+  }
+
+  function removeInspection(id, key) {
+    const h = findHoseById(id);
+    if (!h) return;
+    const pin = prompt("Enter PIN to remove this inspection:");
+    if (pin === null) return;
+    if (pin !== "1234") { alert("Wrong PIN"); return; }
+    if (!confirm("Remove this inspection from the history? This cannot be undone.")) return;
+    commit({ kind: "unlog", hoseId: h.id, key });
+  }
+
+  function openLogModal(id) {
+    const today = dateStr(new Date());
+    const next6m = dateStr(new Date(Date.now() + 180 * 86400000));
+    document.getElementById("logId").value = id;
+    document.getElementById("logDate").value = today;
+    document.getElementById("logNext").value = next6m;
+    document.getElementById("logTech").value = "";
+    document.getElementById("logNote").value = "";
+    document.getElementById("logModal").classList.add("show");
+  }
+
+  async function saveLog() {
+    const pin = prompt("Enter Technician PIN to record check (Default: 1234):");
+    if (pin !== "1234") { alert("Wrong PIN"); return; }
+    const h = findHoseById(document.getElementById("logId").value);
+    if (!h) return;
+    const date = document.getElementById("logDate").value;
+    const next = document.getElementById("logNext").value;
+    if (!date || !next) { alert("Please enter both dates"); return; }
+
+    const log = {
+      id: uid(), date, next,
+      type: document.getElementById("logType").value,
+      tech: document.getElementById("logTech").value.trim() || "Technician",
+      note: document.getElementById("logNote").value.trim() || "Passed check"
+    };
+    await commit({ kind: "log", hoseId: h.id, log });
+    if (getQueue().some(op => op.log && op.log.id === log.id && !op.sentAt)) {
+      alert("Saved on this phone only. It will upload automatically when the cloud is reachable - keep this page open or reopen it later.");
+    }
+  }
+
+  startApp();
+  sync();
+  setInterval(sync, 5000);
+</script>
+</body>
+</html>
